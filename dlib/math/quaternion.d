@@ -82,7 +82,7 @@ struct Quaternion(T)
    /**
     * Quaternion!(T) + Quaternion!(T)
     */
-    Quaternion!(T) opBinary(string op)(Quaternion!(T) q) if (op == "+")
+    Quaternion!(T) opBinary(string op)(Quaternion!(T) q) const if (op == "+")
     {
         return Quaternion!(T)(x + q.x, y + q.y, z + q.z, w + q.w);
     }
@@ -99,7 +99,7 @@ struct Quaternion(T)
    /**
     * Quaternion!(T) - Quaternion!(T)
     */
-    Quaternion!(T) opBinary(string op)(Quaternion!(T) q) if (op == "-")
+    Quaternion!(T) opBinary(string op)(Quaternion!(T) q) const if (op == "-")
     {
         return Quaternion!(T)(x - q.x, y - q.y, z - q.z, w - q.w);
     }
@@ -116,7 +116,7 @@ struct Quaternion(T)
    /**
     * Quaternion!(T) * Quaternion!(T)
     */
-    Quaternion!(T) opBinary(string op)(Quaternion!(T) q) if (op == "*")
+    Quaternion!(T) opBinary(string op)(Quaternion!(T) q) const if (op == "*")
     {
         return Quaternion!(T)
         (
@@ -139,7 +139,7 @@ struct Quaternion(T)
    /**
     * Quaternion!(T) * T
     */
-    Quaternion!(T) opBinary(string op)(T k) if (op == "*")
+    Quaternion!(T) opBinary(string op)(T k) const if (op == "*")
     {
         return Quaternion!(T)(x * k, y * k, z * k, w * k);
     }
@@ -159,7 +159,7 @@ struct Quaternion(T)
    /**
     * T * Quaternion!(T)
     */
-    Quaternion!(T) opBinaryRight(string op) (T k) if (op == "*")
+    Quaternion!(T) opBinaryRight(string op) (T k) const if (op == "*")
     {
         return Quaternion!(T)(x * k, y * k, z * k, w * k);
     }
@@ -167,7 +167,7 @@ struct Quaternion(T)
    /**
     * Quaternion!(T) / T
     */
-    Quaternion!(T) opBinary(string op)(T k) if (op == "/")
+    Quaternion!(T) opBinary(string op)(T k) const if (op == "/")
     {
         T oneOverK = 1.0 / k;
         return Quaternion!(T)
@@ -195,7 +195,7 @@ struct Quaternion(T)
    /**
     * Quaternion!(T) * Vector!(T,3)
     */
-    Quaternion!(T) opBinary(string op)(Vector!(T,3) v) if (op == "*")
+    Quaternion!(T) opBinary(string op)(Vector!(T,3) v) const if (op == "*")
     {
         return Quaternion!(T)
         (
@@ -219,7 +219,7 @@ struct Quaternion(T)
     * Conjugate
     * A quaternion with the opposite rotation
     */
-    Quaternion!(T) conjugate()
+    Quaternion!(T) conjugate() const
     {
         return Quaternion!(T)(-x, -y, -z, w);
     }
@@ -241,13 +241,13 @@ struct Quaternion(T)
    /**
     * Rotate a point by quaternion
     */
-    Vector!(T,3) rotate(Vector!(T,3) v)
+    Vector!(T,3) rotate(Vector!(T,3) v) const
     {
         Quaternion!(T) qf = this * v * this.conj;
         return Vector!(T,3)(qf.x, qf.y, qf.z);
     }
 
-    Vector!(T,3) opBinaryRight(string op) (Vector!(T,3) v) if (op == "*")
+    Vector!(T,3) opBinaryRight(string op) (Vector!(T,3) v) const if (op == "*")
     {
         Quaternion!(T) qf = this * v * this.conj;
         return Vector!(T,3)(qf.x, qf.y, qf.z);
@@ -258,7 +258,7 @@ struct Quaternion(T)
        /**
         * Normalized version
         */
-        Quaternion!(T) normalized()
+        Quaternion!(T) normalized() const
         {
             Quaternion!(T) q = this;
             q.normalize();
@@ -514,6 +514,30 @@ unittest
     assert(isAlmostZero(q12.toEulerAngles - angles));
     assert(isAlmostZero(q12.rotationAxis - Vector3f(1, 0, 0)));
     assert(isConsiderZero(q12.rotationAngle - angles.x));
+
+    bool nearZero(Vector4f v)
+    {
+        return abs(v.x) < 1e-5f && abs(v.y) < 1e-5f
+            && abs(v.z) < 1e-5f && abs(v.w) < 1e-5f;
+    }
+
+    // const quaternions must use the Hamilton product, not the component-wise
+    // Vector!(T,4) operator exposed through alias this.
+    const Quaternionf halfTurn = Quaternionf(1.0f, 0.0f, 0.0f, 0.0f);
+    const Quaternionf id = Quaternionf.identity;
+    static assert(is(typeof(halfTurn * id) == Quaternionf));
+    assert(nearZero((halfTurn * id).vectorof - halfTurn.vectorof));
+    assert(nearZero((id * halfTurn).vectorof - halfTurn.vectorof));
+
+    const Quaternionf qx = rotationQuaternion(Vector3f(1.0f, 0.0f, 0.0f), 1.2f);
+    const Quaternionf qy = rotationQuaternion(Vector3f(0.0f, 1.0f, 0.0f), 0.7f);
+    const Quaternionf composed = qx * qy;
+    const Matrix4f dm = composed.toMatrix4x4
+        - qx.toMatrix4x4 * qy.toMatrix4x4;
+    foreach (v; dm.arrayof)
+        assert(abs(v) < 1e-5f);
+    const Vector3f v = Vector3f(0.3f, -0.5f, 0.8f);
+    assert(isAlmostZero(composed.rotate(v) - qx.rotate(qy.rotate(v))));
 }
 
 /**
