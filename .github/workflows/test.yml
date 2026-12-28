@@ -14,6 +14,10 @@ on:
     - 'dub.json'
     - '.github/workflows/**'
 
+permissions:
+  contents: read
+  issues: write
+
 jobs:
   test:
     name: Dub Tests
@@ -31,6 +35,10 @@ jobs:
         run: dub test
   coverage:
     runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      ISSUE: "176"
     steps:
       - uses: actions/checkout@v4
       - uses: dlang-community/setup-dlang@v1
@@ -44,3 +52,9 @@ jobs:
         run: dub run doveralls
         env:
           COVERALLS_REPO_TOKEN: ${{ secrets.COVERALLS_REPO_TOKEN }}
+      - name: Read issue
+        run: gh issue view "$ISSUE" --json body --jq .body > issue.md
+      - name: Insert Coveralls percentages
+        run: python3 .github/scripts/update_coverage_issue.py issue.md
+      - name: Save issue
+        run: gh issue edit "$ISSUE" --body-file issue.md
