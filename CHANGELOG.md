@@ -1,3 +1,10 @@
+dlib 1.8.4 - 28 Dec, 2026
+-------------------------
+- **dlib.math**
+  - `Quaternion` operator overloads are now `const`, which fixes implicit fallback to `Vector` arythmetics for constant quaternion operands
+- **Misc**
+  - Auto-updater for the coverage statistics issue.
+
 dlib 1.8.3 - 14 Nov, 2026
 -------------------------
 - **dlib.geometry**
